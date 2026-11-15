@@ -133,7 +133,7 @@ ios/
 - 修复：首页热门请求超时（多线路回退 + 搜索兜底 + 超时提示）、发现页 Bangumi 搜索 401（移除强制 UA，多线路重试）、我的页面子窗口底部无法滚动（导航栏 inset + 自适应布局）。
 - 源码提交 `26e15af`（版本 1.0.1/2）、`be44017`（Artifact 下载辅助脚本）；GitHub Actions run `43728270767` **成功**。
 - GitHub Release `v1.0.1`：release `446146397`，asset `751379618`，公开下载 206，346,944 B。
-- Gitee Release `v1.0.1`：release `1312951`，asset `3709630`（`KazumiLite.ipa`，346,944 B）；本机公开下载校验返回 403（BDWAF），与 v1.0.0 现象一致，需国内网络实测。
+- Gitee Release `v1.0.1`：release `1312951`；发布脚本最初以版本化文件名上传（asset `3709630`），已用 API 补传标准名 `KazumiLite.ipa`（asset `3709667`，346,944 B）并删除重复附件；本机公开下载校验返回 403（BDWAF），与 v1.0.0 现象一致，需国内网络实测。
 - SHA256 `67927996308F3E2486C807372099EA6E021209A3B236C73C384FEFF5A4F34828`。
 - `inspect_ipa.py`：`armv7 (cpu=12, subtype=9)`、`com.kazumilite.app`、`1.0.1 (2)`、minOS 9.0、schemes `kazumilite/kazumi`、`platform-application` entitlement 存在；`RESULT: OK`。
 - 已验证包级并保存到 `artifacts/verified-ipas/KazumiLite-v1.0.1-build2-armv7.ipa`；**尚未在 iPhone 4S 真机安装启动**。
