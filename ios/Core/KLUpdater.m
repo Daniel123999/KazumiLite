@@ -162,18 +162,76 @@ static NSURLSession *KLUpdateSession(void) {
 @implementation KLUpdater
 
 + (NSArray *)sources {
+    NSTimeInterval stamp = [[NSDate date] timeIntervalSince1970];
+    NSString *gitee = [NSString stringWithFormat:@"https://gitee.com/jyz2574461147/kazumi-lite/raw/main/update.json?t=%lld", (long long)stamp];
+    NSString *githubRaw = [NSString stringWithFormat:@"https://raw.githubusercontent.com/Daniel123999/KazumiLite/main/update.json?t=%lld", (long long)stamp];
     return @[
-        @{@"name": @"gitee", @"json": @"https://gitee.com/jyz2574461147/kazumi-lite/raw/main/update.json"},
-        @{@"name": @"github", @"json": @"https://raw.githubusercontent.com/Daniel123999/KazumiLite/main/update.json"},
-        @{@"name": @"ghfast", @"json": @"https://ghfast.top/https://raw.githubusercontent.com/Daniel123999/KazumiLite/main/update.json"}
+        @{@"name": @"gitee", @"json": gitee},
+        @{@"name": @"jsdelivr", @"json": @"https://cdn.jsdelivr.net/gh/Daniel123999/KazumiLite@main/update.json"},
+        @{@"name": @"github", @"json": githubRaw},
+        @{@"name": @"ghfast", @"json": @"https://ghfast.top/https://raw.githubusercontent.com/Daniel123999/KazumiLite/main/update.json"},
+        @{@"name": @"ghproxy", @"json": @"https://ghproxy.net/https://raw.githubusercontent.com/Daniel123999/KazumiLite/main/update.json"}
     ];
 }
 
 + (void)checkForUpdateWithCompletion:(void (^)(NSDictionary *, NSError *))completion {
-    [self checkSources:[self sources] index:0 lastError:nil completion:completion];
+    NSArray *sources = [self sources];
+    __block NSInteger pending = (NSInteger)sources.count;
+    __block BOOL finished = NO;
+    __block NSError *lastError = nil;
+    NSURLSession *session = KLUpdateSession();
+    for (NSDictionary *src in sources) {
+        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:src[@"json"]]];
+        req.timeoutInterval = 10;
+        [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+        [req setValue:@"KazumiLite-iOS9/1.0.2" forHTTPHeaderField:@"User-Agent"];
+        [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
+            id json = nil;
+            if (data.length) json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+            if ([json isKindOfClass:[NSDictionary class]] && (!http || http.statusCode / 100 == 2)) {
+                NSString *version = [json[@"version"] description] ?: @"";
+                NSString *build = [json[@"build"] description] ?: @"";
+                NSString *ipa = [json[@"ipa"] description] ?: @"";
+                NSString *github = [json[@"github"] description] ?: @"";
+                NSString *tag = [json[@"tag"] description] ?: [@"v" stringByAppendingString:version];
+                if (version.length || build.length) {
+                    @synchronized (self) {
+                        if (finished) return;
+                        finished = YES;
+                    }
+                    NSDictionary *info = @{
+                        @"version": version, @"build": build, @"tag": tag,
+                        @"ipaUrl": [ipa isEqualToString:@"(null)"] ? @"" : ipa,
+                        @"ipaUrlFallback": [github isEqualToString:@"(null)"] ? @"" : github,
+                        @"notes": [json[@"notes"] description] ?: @"",
+                        @"host": src[@"name"] ?: @""
+                    };
+                    dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(info, nil); });
+                    return;
+                }
+            }
+            @synchronized (self) {
+                if (finished) return;
+                if (error) lastError = error;
+                else if (http && http.statusCode >= 400) {
+                    lastError = [NSError errorWithDomain:@"kl.update" code:http.statusCode userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"更新服务器返回 HTTP %ld", (long)http.statusCode]}];
+                } else {
+                    lastError = [NSError errorWithDomain:@"kl.update" code:2 userInfo:@{NSLocalizedDescriptionKey: @"更新清单内容无效"}];
+                }
+                pending--;
+                if (pending > 0) return;
+                finished = YES;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (completion) completion(nil, lastError ?: [NSError errorWithDomain:@"kl.update" code:1 userInfo:@{NSLocalizedDescriptionKey: @"无法检查更新"}]);
+            });
+        }] resume];
+    }
 }
 
 + (void)checkSources:(NSArray *)sources index:(NSInteger)index lastError:(NSError *)lastError completion:(void (^)(NSDictionary *, NSError *))completion {
+    // Kept for compatibility; the parallel implementation above is authoritative.
     if (index >= (NSInteger)sources.count) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (completion) completion(nil, lastError ?: [NSError errorWithDomain:@"kl.update" code:1 userInfo:@{NSLocalizedDescriptionKey: @"无法检查更新"}]);
@@ -182,9 +240,9 @@ static NSURLSession *KLUpdateSession(void) {
     }
     NSDictionary *src = sources[index];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:src[@"json"]]];
-    req.timeoutInterval = 15;
+    req.timeoutInterval = 10;
     [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    [req setValue:@"KazumiLite-iOS9" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"KazumiLite-iOS9/1.0.2" forHTTPHeaderField:@"User-Agent"];
     [[KLUpdateSession() dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
         id json = nil;
@@ -193,11 +251,13 @@ static NSURLSession *KLUpdateSession(void) {
             NSString *version = [json[@"version"] description] ?: @"";
             NSString *build = [json[@"build"] description] ?: @"";
             NSString *ipa = [json[@"ipa"] description] ?: @"";
+            NSString *github = [json[@"github"] description] ?: @"";
             NSString *tag = [json[@"tag"] description] ?: [@"v" stringByAppendingString:version];
             if (version.length || build.length) {
                 NSDictionary *info = @{
                     @"version": version, @"build": build, @"tag": tag,
                     @"ipaUrl": [ipa isEqualToString:@"(null)"] ? @"" : ipa,
+                    @"ipaUrlFallback": [github isEqualToString:@"(null)"] ? @"" : github,
                     @"notes": [json[@"notes"] description] ?: @"",
                     @"host": src[@"name"] ?: @""
                 };
@@ -225,7 +285,10 @@ static NSURLSession *KLUpdateSession(void) {
 
 + (void)installRelease:(NSDictionary *)releaseInfo progress:(void (^)(NSString *))progress downloadProgress:(void (^)(double))downloadProgress completion:(void (^)(NSError *))completion {
     NSString *ipaUrl = [releaseInfo[@"ipaUrl"] description];
-    if (!ipaUrl.length || [ipaUrl isEqualToString:@"(null)"]) {
+    NSString *fallbackUrl = [releaseInfo[@"ipaUrlFallback"] description];
+    if ([fallbackUrl isEqualToString:@"(null)"]) fallbackUrl = nil;
+    if (!ipaUrl.length || [ipaUrl isEqualToString:@"(null)"]) ipaUrl = fallbackUrl;
+    if (!ipaUrl.length) {
         if (completion) completion([NSError errorWithDomain:@"kl.update" code:5 userInfo:@{NSLocalizedDescriptionKey: @"缺少 IPA 下载地址"}]);
         return;
     }
@@ -234,44 +297,52 @@ static NSURLSession *KLUpdateSession(void) {
     NSString *tmpPath = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"kazumi-update-%@.ipa", tag.length ? tag : @"latest"]];
     [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:NULL];
 
-    if (progress) progress(@"正在下载更新… 0%");
-    NSMutableURLRequest *download = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:ipaUrl]];
-    download.timeoutInterval = 30;
-    KLUpdateProgressPoller *poller = [[KLUpdateProgressPoller alloc] init];
-    poller.handler = ^(double fraction) {
-        if (downloadProgress) downloadProgress(fraction);
-        if (progress) progress([NSString stringWithFormat:@"正在下载更新… %ld%%", (long)lround(fraction * 100.0)]);
-    };
-    NSURLSessionDownloadTask *task = [KLUpdateSession() downloadTaskWithRequest:download completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
-        [poller stop];
-        NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        if (!error && http && http.statusCode / 100 != 2) {
-            error = [NSError errorWithDomain:@"kl.update" code:6 userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"IPA 下载失败 (HTTP %ld)", (long)http.statusCode]}];
-        }
-        if (error || !location) {
-            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(error ?: [NSError errorWithDomain:@"kl.update" code:6 userInfo:@{NSLocalizedDescriptionKey: @"IPA 下载失败"}]); });
-            return;
-        }
-        [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:NULL];
-        NSError *moveError = nil;
-        if (![[NSFileManager defaultManager] moveItemAtURL:location toURL:[NSURL fileURLWithPath:tmpPath] error:&moveError]) {
-            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(moveError); });
-            return;
-        }
-        if (downloadProgress) downloadProgress(1.0);
-        if (progress) progress(@"正在安装更新…");
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            NSError *installError = nil;
-            BOOL installed = [self installPackageAtPath:tmpPath error:&installError];
-            if (installed) [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:NULL];
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(installed ? nil : (installError ?: [NSError errorWithDomain:@"kl.update" code:7 userInfo:@{NSLocalizedDescriptionKey: @"安装失败，请确认已安装 AppSync Unified"}]));
+    __block void (^startDownload)(NSString *);
+    startDownload = ^void(NSString *urlString) {
+        if (progress) progress(@"正在下载更新… 0%");
+        NSMutableURLRequest *download = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]];
+        download.timeoutInterval = 30;
+        KLUpdateProgressPoller *poller = [[KLUpdateProgressPoller alloc] init];
+        poller.handler = ^(double fraction) {
+            if (downloadProgress) downloadProgress(fraction);
+            if (progress) progress([NSString stringWithFormat:@"正在下载更新… %ld%%", (long)lround(fraction * 100.0)]);
+        };
+        NSURLSessionDownloadTask *task = [KLUpdateSession() downloadTaskWithRequest:download completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+            [poller stop];
+            NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+            if (!error && http && http.statusCode / 100 != 2) {
+                error = [NSError errorWithDomain:@"kl.update" code:6 userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"IPA 下载失败 (HTTP %ld)", (long)http.statusCode]}];
+            }
+            if ((error || !location) && fallbackUrl.length && ![urlString isEqualToString:fallbackUrl]) {
+                startDownload(fallbackUrl);
+                return;
+            }
+            if (error || !location) {
+                dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(error ?: [NSError errorWithDomain:@"kl.update" code:6 userInfo:@{NSLocalizedDescriptionKey: @"IPA 下载失败，请检查网络或稍后重试"}]); });
+                return;
+            }
+            [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:NULL];
+            NSError *moveError = nil;
+            if (![[NSFileManager defaultManager] moveItemAtURL:location toURL:[NSURL fileURLWithPath:tmpPath] error:&moveError]) {
+                dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(moveError); });
+                return;
+            }
+            if (downloadProgress) downloadProgress(1.0);
+            if (progress) progress(@"正在安装更新…");
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+                NSError *installError = nil;
+                BOOL installed = [self installPackageAtPath:tmpPath error:&installError];
+                if (installed) [[NSFileManager defaultManager] removeItemAtPath:tmpPath error:NULL];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (completion) completion(installed ? nil : (installError ?: [NSError errorWithDomain:@"kl.update" code:7 userInfo:@{NSLocalizedDescriptionKey: @"安装失败，请确认已安装 AppSync Unified"}]));
+                });
             });
-        });
-    }];
-    poller.task = task;
-    [poller start];
-    [task resume];
+        }];
+        poller.task = task;
+        [poller start];
+        [task resume];
+    };
+    startDownload(ipaUrl);
 }
 
 + (BOOL)installPackageAtPath:(NSString *)path error:(NSError **)error {

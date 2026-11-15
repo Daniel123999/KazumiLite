@@ -54,8 +54,8 @@
     self = [super init];
     if (self) {
         NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
-        config.timeoutIntervalForRequest = 25;
-        config.timeoutIntervalForResource = 120;
+        config.timeoutIntervalForRequest = 15;
+        config.timeoutIntervalForResource = 60;
         config.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
         config.HTTPMaximumConnectionsPerHost = 4;
         _session = [NSURLSession sessionWithConfiguration:config
@@ -109,7 +109,7 @@
     if (!u) return nil;
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:u
                                                       cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                                  timeoutInterval:25];
+                                                  timeoutInterval:15];
     req.HTTPMethod = method ?: @"GET";
     [req setValue:[KLHttp shared].userAgent forHTTPHeaderField:@"User-Agent"];
     [req setValue:@"zh-CN,zh;q=0.9,en;q=0.8" forHTTPHeaderField:@"Accept-Language"];

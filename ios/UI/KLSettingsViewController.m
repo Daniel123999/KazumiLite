@@ -13,6 +13,7 @@
 #import "KLRuleShopViewController.h"
 #import "KLDownloadsViewController.h"
 #import "KLAboutViewController.h"
+#import "KLNetworkDiagnosticsViewController.h"
 
 @interface KLSettingsViewController () <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, strong) UITableView *tableView;
@@ -37,10 +38,11 @@
           @{@"title": @"规则商店", @"sub": @"从 KazumiRules 在线更新", @"action": @"shop"}],
         @[@{@"title": @"Bangumi 线路", @"sub": @"官方 / 镜像 / 自定义", @"action": @"bangumiMode"},
           @{@"title": @"规则镜像", @"sub": @"GitHub / ghfast / GitCode", @"action": @"rulesMirror"},
+          @{@"title": @"网络诊断", @"sub": @"检测 Bangumi / 更新服务器连通性", @"action": @"diagnostics"},
           @{@"title": @"清理图片缓存", @"sub": @"释放本地存储空间", @"action": @"clearCache"}],
         @[@{@"title": @"夜间模式", @"action": @"dark", @"switch": @"dark"},
           @{@"title": @"自动检查更新", @"action": @"autoUpdate", @"switch": @"autoUpdate"}],
-        @[@{@"title": @"检查更新", @"sub": @"当前版本 1.0.1 (Build 2)", @"action": @"checkUpdate"},
+        @[@{@"title": @"检查更新", @"sub": @"当前版本 1.0.2 (Build 3)", @"action": @"checkUpdate"},
           @{@"title": @"关于 Kazumi Lite", @"sub": @"GPL-3.0 · 项目说明与免责声明", @"action": @"about"}]
     ];
 
@@ -127,6 +129,7 @@
     else if ([action isEqualToString:@"shop"]) [self.navigationController pushViewController:[[KLRuleShopViewController alloc] init] animated:YES];
     else if ([action isEqualToString:@"bangumiMode"]) [self showBangumiMode];
     else if ([action isEqualToString:@"rulesMirror"]) [self showRulesMirror];
+    else if ([action isEqualToString:@"diagnostics"]) [self.navigationController pushViewController:[[KLNetworkDiagnosticsViewController alloc] init] animated:YES];
     else if ([action isEqualToString:@"clearCache"]) [self clearCache];
     else if ([action isEqualToString:@"checkUpdate"]) [self checkUpdate];
     else if ([action isEqualToString:@"about"]) [self.navigationController pushViewController:[[KLAboutViewController alloc] init] animated:YES];
@@ -194,7 +197,7 @@
             return;
         }
         BOOL newer = [KLUpdater isReleaseNewer:releaseInfo];
-        NSString *msg = [NSString stringWithFormat:@"当前 1.0.1 (Build 2)\n最新 %@ (Build %@)\n\n%@", releaseInfo[@"version"], releaseInfo[@"build"], releaseInfo[@"notes"] ?: @""];
+        NSString *msg = [NSString stringWithFormat:@"当前 1.0.2 (Build 3)\n最新 %@ (Build %@)\n\n%@", releaseInfo[@"version"], releaseInfo[@"build"], releaseInfo[@"notes"] ?: @""];
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:newer ? @"发现新版本" : @"已是最新版本" message:msg preferredStyle:UIAlertControllerStyleAlert];
         if (newer) {
             [ac addAction:[UIAlertAction actionWithTitle:@"更新" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
