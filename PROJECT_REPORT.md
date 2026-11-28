@@ -153,6 +153,20 @@ ios/
 - 已验证包保存到 `artifacts/verified-ipas/KazumiLite-v1.0.2-build3-armv7.ipa`；**尚未在 iPhone 4S 真机安装启动**。
 - `update.json` 已更新为 1.0.2 / build 3 / v1.0.2 / 新 SHA256。
 
+### 5.4 v1.0.3（Build 4）发布记录（2026-11-28）
+
+- 修复 iOS 9 播放“无法播放”：新增本地回环 `KLStreamProxy`，AVPlayer/WKWebView 统一走代理，绕过系统旧根证书；重写 HLS/HTML/JS/CSS URL，转发 POST/Range/Referer/Origin 与解析器签名头。
+- 解析：HTTP 优先提取 m3u8/mp4；giriGiriLove 直链 mp4 不再套解析页；下载/投屏使用真实远端地址。
+- 首页：热门并行预取、时间表 8 秒自动回退、磁盘缓存、`/v0/subjects` 备用接口。
+- 规则：修复 7sefun XPath；新增 MXdm、WYDM（均验证直链 HLS）；移除 AGE（WASM）与 mutefun（403 反爬）。
+- 源码提交 `f76f4ce`（功能/规则）、`f8ccddf`（清单）；GitHub Actions run `46126827563` **成功**。
+- GitHub Release `v1.0.3`：release `461418048`，asset `803882656`，388,731 B。
+- Gitee Release `v1.0.3`：release `1379412`，asset `3867131`（`KazumiLite.ipa`，388,731 B），公开下载校验通过。
+- SHA256 `6A08A4BD1A66A4C4F8D3818DFF009E09B06076242581A03A44E4C341ADD1AA49`。
+- `inspect_ipa.py`：`armv7 (cpu=12, subtype=9)`、`com.kazumilite.app`、`1.0.3 (4)`、minOS 9.0、schemes `kazumilite/kazumi`；`RESULT: OK`。
+- 已验证包保存到 `artifacts/verified-ipas/KazumiLite-v1.0.3-build4-armv7.ipa`；**尚未在 iPhone 4S 真机安装启动**。
+- `update.json` 已更新为 1.0.3 / build 4 / v1.0.3 / 新 SHA256；Gitee 与 ghfast 镜像已验证，jsDelivr 已 purge 后生效。
+
 ## 6. 下一步
 
 1. 运行 GitHub Actions，修复首个编译/链接错误。
