@@ -140,6 +140,19 @@ ios/
 - Artifact 下载仍遇 401（SAS 重定向携带 token），已新增 `scripts/fetch_artifact.py` 先取签名直链、跳转时不携带 token 完成下载。
 - `update.json` 已更新为 1.0.1 / build 2 / v1.0.1 / 新 SHA256。
 
+### 5.3 v1.0.2（Build 3）发布记录（2026-11-28）
+
+- 修复：首页时间表/热门请求超时（多线路并发竞速 + 旧版 `/calendar` 解析）、搜索超时（官方 v0 与 next p1 并发）、自动更新检查失败（更新清单多源并发 + 备用 IPA 地址 + 下载重试）。
+- 新增 `我的 → 网络诊断`：DNS 解析、Bangumi/更新服务器各接口 HTTP 状态与耗时；单请求超时 25s → 15s。
+- 源码提交 `d09b09d`（网络健壮性）、`bfeaf67`（CI 固定 `ubuntu-24.04` 并容忍新版镜像缺少 `libxml2`）；GitHub Actions run `46106617096` **成功**。
+- GitHub 仓库此前为私有，现已公开；`update.json` 与 Release 附件可匿名访问。
+- GitHub Release `v1.0.2`：release `461293282`，asset `803187061`，公开下载 206，360,256 B。
+- Gitee Release `v1.0.2`：release `1378593`，asset `3864303`（`KazumiLite.ipa`，360,256 B），公开下载校验通过；首次上传因本地文件名带版本号被 Gitee 命名为 `KazumiLite-v1.0.2-build3-armv7.ipa`，已删除并以 `KazumiLite.ipa` 重传。
+- SHA256 `613F742D9DB545069589ACB2926CF96A3B51A8E9A2357507FD3447724BCFDD95`。
+- `inspect_ipa.py`：`armv7 (cpu=12, subtype=9)`、`com.kazumilite.app`、`1.0.2 (3)`、minOS 9.0、schemes `kazumilite/kazumi`、`platform-application` entitlement 存在；`RESULT: OK`。
+- 已验证包保存到 `artifacts/verified-ipas/KazumiLite-v1.0.2-build3-armv7.ipa`；**尚未在 iPhone 4S 真机安装启动**。
+- `update.json` 已更新为 1.0.2 / build 3 / v1.0.2 / 新 SHA256。
+
 ## 6. 下一步
 
 1. 运行 GitHub Actions，修复首个编译/链接错误。

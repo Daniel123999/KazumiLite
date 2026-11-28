@@ -1,11 +1,11 @@
 {
-  "version": "1.0.1",
-  "build": 2,
-  "tag": "v1.0.1",
+  "version": "1.0.2",
+  "build": 3,
+  "tag": "v1.0.2",
   "name": "KazumiLite",
   "minOS": "9.0",
-  "ipa": "https://gitee.com/jyz2574461147/kazumi-lite/releases/download/v1.0.1/KazumiLite.ipa",
-  "github": "https://github.com/Daniel123999/KazumiLite/releases/download/v1.0.1/KazumiLite.ipa",
-  "sha256": "67927996308F3E2486C807372099EA6E021209A3B236C73C384FEFF5A4F34828",
-  "notes": "Build 2\n- 修复首页热门请求超时：多线路回退 + 搜索兜底 + 更明确的超时提示\n- 修复发现页 Bangumi 搜索 401：移除强制 User-Agent，多线路自动重试\n- 修复我的页面子窗口底部内容无法滚动查看：补充导航栏 inset 与自适应布局"
+  "ipa": "https://gitee.com/jyz2574461147/kazumi-lite/releases/download/v1.0.2/KazumiLite.ipa",
+  "github": "https://github.com/Daniel123999/KazumiLite/releases/download/v1.0.2/KazumiLite.ipa",
+  "sha256": "613F742D9DB545069589ACB2926CF96A3B51A8E9A2357507FD3447724BCFDD95",
+  "notes": "Build 3\n- 首页时间表/热门：多线路并发竞速（api.bgm.tv / next.bgm.tv / 镜像），新增旧版 /calendar 解析\n- 搜索：官方 v0 搜索与 next p1 搜索并发，超时提示指向网络/DNS/线路设置\n- 自动更新：更新清单多源并发（Gitee / GitHub / jsDelivr / 加速镜像），新增备用 IPA 地址与下载重试\n- 新增 我的 → 网络诊断：显示 DNS 解析与各接口 HTTP 状态、耗时\n- 单请求超时由 25s 降至 15s"
 }
