@@ -144,6 +144,11 @@ static NSInteger KLCompareVersion(NSString *a, NSString *b) {
     return 0;
 }
 
+static NSString *KLUpdaterUserAgent(void) {
+    NSString *v = [[NSBundle mainBundle] infoDictionary][@"CFBundleShortVersionString"] ?: @"";
+    return [NSString stringWithFormat:@"KazumiLite-iOS9/%@", v.length ? v : @"1.0"];
+}
+
 static NSURLSession *KLUpdateSession(void) {
     static NSURLSession *session = nil;
     static dispatch_once_t onceToken;
@@ -184,7 +189,7 @@ static NSURLSession *KLUpdateSession(void) {
         NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:src[@"json"]]];
         req.timeoutInterval = 10;
         [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-        [req setValue:@"KazumiLite-iOS9/1.0.2" forHTTPHeaderField:@"User-Agent"];
+        [req setValue:KLUpdaterUserAgent() forHTTPHeaderField:@"User-Agent"];
         [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
             id json = nil;
@@ -242,7 +247,7 @@ static NSURLSession *KLUpdateSession(void) {
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:src[@"json"]]];
     req.timeoutInterval = 10;
     [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    [req setValue:@"KazumiLite-iOS9/1.0.2" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:KLUpdaterUserAgent() forHTTPHeaderField:@"User-Agent"];
     [[KLUpdateSession() dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *)response : nil;
         id json = nil;

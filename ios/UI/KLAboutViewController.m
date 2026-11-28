@@ -17,7 +17,10 @@
     text.font = [KLTheme font:13];
     text.editable = NO;
     text.textContainerInset = UIEdgeInsetsMake(16, 16, 24, 16);
-    text.text = @"Kazumi Lite 1.0.2 (Build 3)\n\n"
+    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+    NSString *version = info[@"CFBundleShortVersionString"] ?: @"?";
+    NSString *build = info[@"CFBundleVersion"] ?: @"?";
+    text.text = [NSString stringWithFormat:@"Kazumi Lite %@ (Build %@)\n\n"
         @"面向 iPhone 4S / iOS 9.3.6 / armv7 的番剧采集与在线观看客户端，"
         @"参考 Predidit/Kazumi 的功能与规则格式，使用 Objective-C + UIKit + Theos 重写。\n\n"
         @"## 已实现\n"
@@ -40,7 +43,7 @@
         @"Bangumi 数据来自 api.bgm.tv / next.bgm.tv；弹幕来自 弹弹play 与 BiliBili 公开接口；"
         @"Anime4K 名称与规则仓库归原作者所有。\n\n"
         @"项目地址：https://github.com/Daniel123999/KazumiLite\n"
-        @"上游项目：https://github.com/Predidit/Kazumi";
+        @"上游项目：https://github.com/Predidit/Kazumi", version, build];
 
     [self.view addSubview:text];
 }
