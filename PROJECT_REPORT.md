@@ -167,6 +167,17 @@ ios/
 - 已验证包保存到 `artifacts/verified-ipas/KazumiLite-v1.0.3-build4-armv7.ipa`；**尚未在 iPhone 4S 真机安装启动**。
 - `update.json` 已更新为 1.0.3 / build 4 / v1.0.3 / 新 SHA256；Gitee 与 ghfast 镜像已验证，jsDelivr 已 purge 后生效。
 
+### 5.5 v1.0.4（Build 5）发布记录（2026-11-28）
+
+- 修复：更新界面/关于页把“当前版本”写死为 1.0.2 (Build 3)，改为读取真实 `CFBundleShortVersionString` / `CFBundleVersion`；更新请求 User-Agent 使用当前版本。
+- 源码提交 `75bf4cf`（版本显示修复）、`148fbc6`（清单）；GitHub Actions run `46129279539` **成功**。
+- GitHub Release `v1.0.4`：release `461434013`，asset `803956134`，389,708 B。
+- Gitee Release `v1.0.4`：release `1379539`，asset `3867388`（`KazumiLite.ipa`，389,708 B）。
+- SHA256 `A6AB8C819031CFED25F025CD93C862314E6D2C5CBC0DD325C2B2BE58C5DC5F02`。
+- `inspect_ipa.py`：`armv7 (cpu=12, subtype=9)`、`com.kazumilite.app`、`1.0.4 (5)`、minOS 9.0、schemes `kazumilite/kazumi`；`RESULT: OK`。
+- 已验证包保存到 `artifacts/verified-ipas/KazumiLite-v1.0.4-build5-armv7.ipa`；**尚未在 iPhone 4S 真机安装启动**。
+- `update.json` 已更新为 1.0.4 / build 5 / v1.0.4；Gitee、jsDelivr（已 purge）、ghfast、GitHub 附件 SHA 均校验通过。
+
 ## 6. 下一步
 
 1. 运行 GitHub Actions，修复首个编译/链接错误。
