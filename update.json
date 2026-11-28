@@ -1,11 +1,11 @@
 {
-  "version": "1.0.2",
-  "build": 3,
-  "tag": "v1.0.2",
+  "version": "1.0.3",
+  "build": 4,
+  "tag": "v1.0.3",
   "name": "KazumiLite",
   "minOS": "9.0",
-  "ipa": "https://gitee.com/jyz2574461147/kazumi-lite/releases/download/v1.0.2/KazumiLite.ipa",
-  "github": "https://github.com/Daniel123999/KazumiLite/releases/download/v1.0.2/KazumiLite.ipa",
-  "sha256": "613F742D9DB545069589ACB2926CF96A3B51A8E9A2357507FD3447724BCFDD95",
-  "notes": "Build 3\n- 首页时间表/热门：多线路并发竞速（api.bgm.tv / next.bgm.tv / 镜像），新增旧版 /calendar 解析\n- 搜索：官方 v0 搜索与 next p1 搜索并发，超时提示指向网络/DNS/线路设置\n- 自动更新：更新清单多源并发（Gitee / GitHub / jsDelivr / 加速镜像），新增备用 IPA 地址与下载重试\n- 新增 我的 → 网络诊断：显示 DNS 解析与各接口 HTTP 状态、耗时\n- 单请求超时由 25s 降至 15s"
+  "ipa": "https://gitee.com/jyz2574461147/kazumi-lite/releases/download/v1.0.3/KazumiLite.ipa",
+  "github": "https://github.com/Daniel123999/KazumiLite/releases/download/v1.0.3/KazumiLite.ipa",
+  "sha256": "6A08A4BD1A66A4C4F8D3818DFF009E09B06076242581A03A44E4C341ADD1AA49",
+  "notes": "Build 4\n- 修复 iOS 9 视频“无法播放”：新增本地回环代理，绕过系统旧根证书，AVPlayer/WKWebView 统一走代理\n- 修复 giriGiriLove 直链 mp4 被错误套解析页的问题\n- 首页：热门并行预取、时间表 8 秒自动回退、磁盘缓存、/v0/subjects 备用接口\n- 下载/投屏使用真实远端地址；网页播放走代理\n- 规则：修复 7sefun XPath；新增 MXdm、WYDM（验证直链 HLS）；移除 AGE（WASM）与 mutefun（403 反爬）"
 }
