@@ -1,11 +1,11 @@
 {
-  "version": "1.0.3",
-  "build": 4,
-  "tag": "v1.0.3",
+  "version": "1.0.4",
+  "build": 5,
+  "tag": "v1.0.4",
   "name": "KazumiLite",
   "minOS": "9.0",
-  "ipa": "https://gitee.com/jyz2574461147/kazumi-lite/releases/download/v1.0.3/KazumiLite.ipa",
-  "github": "https://github.com/Daniel123999/KazumiLite/releases/download/v1.0.3/KazumiLite.ipa",
-  "sha256": "6A08A4BD1A66A4C4F8D3818DFF009E09B06076242581A03A44E4C341ADD1AA49",
-  "notes": "Build 4\n- 修复 iOS 9 视频“无法播放”：新增本地回环代理，绕过系统旧根证书，AVPlayer/WKWebView 统一走代理\n- 修复 giriGiriLove 直链 mp4 被错误套解析页的问题\n- 首页：热门并行预取、时间表 8 秒自动回退、磁盘缓存、/v0/subjects 备用接口\n- 下载/投屏使用真实远端地址；网页播放走代理\n- 规则：修复 7sefun XPath；新增 MXdm、WYDM（验证直链 HLS）；移除 AGE（WASM）与 mutefun（403 反爬）"
+  "ipa": "https://gitee.com/jyz2574461147/kazumi-lite/releases/download/v1.0.4/KazumiLite.ipa",
+  "github": "https://github.com/Daniel123999/KazumiLite/releases/download/v1.0.4/KazumiLite.ipa",
+  "sha256": "A6AB8C819031CFED25F025CD93C862314E6D2C5CBC0DD325C2B2BE58C5DC5F02",
+  "notes": "Build 5\n- 修复更新界面“当前版本”写死为 1.0.2 (Build 3) 的问题，改为读取真实 Bundle 版本\n- 关于页同步显示真实版本\n- 更新请求 User-Agent 使用当前版本"
 }
