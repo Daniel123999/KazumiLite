@@ -1,0 +1,17 @@
+{
+  "api": "4",
+  "type": "anime",
+  "name": "WYDM",
+  "version": "1.3",
+  "muliSources": true,
+  "useWebview": true,
+  "useNativePlayer": true,
+  "userAgent": "",
+  "baseURL": "https://www.vdm5.com/",
+  "searchURL": "https://www.vdm5.com/search_-------------.html?wd=@keyword",
+  "searchList": "//ul[contains(@class,'stui-vodlist__media')]/li",
+  "searchName": ".//div[contains(@class,'detail')]//h3[contains(@class,'title')]/a",
+  "searchResult": ".//div[contains(@class,'detail')]//h3[contains(@class,'title')]/a",
+  "chapterRoads": "//div[@class='stui-pannel-box b playlist mb']",
+  "chapterResult": "//li/a"
+}

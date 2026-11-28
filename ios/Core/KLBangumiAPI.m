@@ -229,7 +229,8 @@ typedef void (^KLHttpStarter)(KLHttpDone done);
     NSMutableArray *starters = [NSMutableArray array];
 
     [starters addObject:^void(KLHttpDone done) {
-        [KLHttp POSTJSON:@"https://api.bgm.tv/v0/search/subjects?limit=24&offset=0" headers:headers body:body completion:done];
+        NSString *url = [NSString stringWithFormat:@"https://api.bgm.tv/v0/search/subjects?limit=%ld&offset=%ld", (long)limit, (long)offset];
+        [KLHttp POSTJSON:url headers:headers body:body completion:done];
     }];
     [starters addObject:^void(KLHttpDone done) {
         NSString *url = [NSString stringWithFormat:@"https://next.bgm.tv/p1/trending/subjects?type=2&limit=%ld&offset=%ld", (long)limit, (long)offset];
@@ -242,6 +243,19 @@ typedef void (^KLHttpStarter)(KLHttpDone done);
             [KLHttp GET:url headers:headers completion:done];
         }];
     }
+    // The legacy /calendar endpoint is not deployed on every Bangumi
+    // instance. /v0/subjects (browse) is part of the stable v0 API and can
+    // still return a usable list when the calendar/trending endpoints fail.
+    for (NSString *base in [self apiBaseCandidates]) {
+        [starters addObject:^void(KLHttpDone done) {
+            NSString *url = [NSString stringWithFormat:@"%@/v0/subjects?type=2&sort=rank&limit=%ld&offset=%ld", base, (long)limit, (long)offset];
+            [KLHttp GET:url headers:headers completion:done];
+        }];
+    }
+    [starters addObject:^void(KLHttpDone done) {
+        NSString *url = [NSString stringWithFormat:@"https://api.bgm.tv/v0/subjects?type=2&sort=date&limit=%ld&offset=%ld", (long)limit, (long)offset];
+        [KLHttp GET:url headers:headers completion:done];
+    }];
 
     [self race:starters accept:^BOOL(id json, NSHTTPURLResponse *response) {
         return [self parseTrendingItems:json].count > 0;

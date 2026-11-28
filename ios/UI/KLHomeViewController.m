@@ -19,7 +19,18 @@
 @property (nonatomic, assign) BOOL loading;
 @property (nonatomic, assign) BOOL loadingMore;
 @property (nonatomic, assign) BOOL timelineMode;
+@property (nonatomic, assign) BOOL switchedToPopular;
+@property (nonatomic, assign) BOOL prefetchingPopular;
+@property (nonatomic, assign) NSInteger popularGeneration;
+@property (nonatomic, strong) NSTimer *calendarTimeoutTimer;
 - (NSArray *)currentItems;
+- (void)fallbackToPopularWithMessage:(NSString *)message;
+- (void)calendarSlowFired:(NSTimer *)timer;
+- (void)prefetchPopular;
+- (void)saveDaysCache;
+- (NSArray *)cachedDays;
+- (void)savePopularCache;
+- (NSArray *)cachedPopular;
 @end
 
 @implementation KLHomeViewController
@@ -84,6 +95,7 @@
 
     [self buildWeekdayButtons];
     [self loadCalendar];
+    [self prefetchPopular];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -92,6 +104,7 @@
 }
 
 - (void)segmentChanged {
+    self.switchedToPopular = NO;
     self.timelineMode = self.segmented.selectedSegmentIndex == 0;
     self.weekdayBar.hidden = !self.timelineMode;
     self.collectionView.frame = CGRectMake(0, self.timelineMode ? 38 : 0,
@@ -160,21 +173,87 @@
     self.loading = YES;
     self.emptyLabel.hidden = YES;
     [self.spinner startAnimating];
+    [self.calendarTimeoutTimer invalidate];
+    self.calendarTimeoutTimer = [NSTimer scheduledTimerWithTimeInterval:8 target:self selector:@selector(calendarSlowFired:) userInfo:nil repeats:NO];
     __weak typeof(self) weakSelf = self;
     [[KLBangumiAPI shared] calendar:^(NSArray *days, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
+        [strongSelf.calendarTimeoutTimer invalidate];
+        strongSelf.calendarTimeoutTimer = nil;
+
+        // If we already switched to the popular tab, the popular loader owns
+        // the loading state. Just cache the calendar and stay on 热门.
+        if (strongSelf.switchedToPopular) {
+            if (days.count == 7) {
+                strongSelf.days = days;
+                [strongSelf saveDaysCache];
+            }
+            return;
+        }
+
         strongSelf.loading = NO;
         [strongSelf.spinner stopAnimating];
         [strongSelf.refreshControl endRefreshing];
         if (days.count == 7) {
             strongSelf.days = days;
+            [strongSelf saveDaysCache];
             [strongSelf reloadCurrent];
-        } else {
-            strongSelf.emptyLabel.text = error.localizedDescription ?: @"时间表加载失败，请检查网络或切换 Bangumi 线路";
-            strongSelf.emptyLabel.hidden = NO;
-            [strongSelf.collectionView reloadData];
+            return;
         }
+
+        NSArray *cached = [strongSelf cachedDays];
+        if (cached.count == 7) {
+            strongSelf.days = cached;
+            [strongSelf reloadCurrent];
+            [KLTheme showToast:@"网络较慢，已显示缓存时间表" inView:strongSelf.view];
+            return;
+        }
+
+        [strongSelf fallbackToPopularWithMessage:error.localizedDescription];
+    }];
+}
+
+- (void)calendarSlowFired:(NSTimer *)timer {
+    if (!self.loading) return;
+    self.loading = NO;
+    [self.spinner stopAnimating];
+    [self.refreshControl endRefreshing];
+    [self fallbackToPopularWithMessage:@"时间表响应较慢"];
+}
+
+- (void)fallbackToPopularWithMessage:(NSString *)message {
+    if (self.switchedToPopular) return;
+    self.switchedToPopular = YES;
+    self.timelineMode = NO;
+    self.segmented.selectedSegmentIndex = 1;
+    self.weekdayBar.hidden = YES;
+    self.collectionView.frame = CGRectMake(0, 0, self.view.bounds.size.width, self.view.bounds.size.height);
+    NSString *toast = @"时间表加载失败，已切换到热门";
+    if (message.length && message.length < 40) toast = [NSString stringWithFormat:@"%@，已切换到热门", message];
+    [KLTheme showToast:toast inView:self.view];
+    if (self.popular.count) {
+        [self.collectionView reloadData];
+    } else {
+        [self loadPopular:YES];
+    }
+}
+
+- (void)prefetchPopular {
+    if (self.popular.count || self.prefetchingPopular) return;
+    self.prefetchingPopular = YES;
+    NSInteger generation = ++self.popularGeneration;
+    __weak typeof(self) weakSelf = self;
+    [[KLBangumiAPI shared] trendingWithLimit:24 offset:0 completion:^(NSArray *items, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.prefetchingPopular = NO;
+        if (generation != strongSelf.popularGeneration) return;
+        if (items.count == 0 || strongSelf.popular.count > 0) return;
+        [strongSelf.popular addObjectsFromArray:items];
+        strongSelf.popularOffset = (NSInteger)items.count;
+        [strongSelf savePopularCache];
+        if (!strongSelf.timelineMode) [strongSelf.collectionView reloadData];
     }];
 }
 
@@ -182,6 +261,7 @@
     if (self.loading || self.loadingMore) return;
     if (reset) {
         self.loading = YES;
+        self.popularGeneration += 1;
         self.popularOffset = 0;
         [self.popular removeAllObjects];
         [self.collectionView reloadData];
@@ -201,8 +281,17 @@
         if (items.count) {
             [strongSelf.popular addObjectsFromArray:items];
             strongSelf.popularOffset += items.count;
+            if (reset) [strongSelf savePopularCache];
             [strongSelf.collectionView reloadData];
         } else if (strongSelf.popular.count == 0) {
+            NSArray *cached = [strongSelf cachedPopular];
+            if (cached.count) {
+                [strongSelf.popular addObjectsFromArray:cached];
+                strongSelf.popularOffset = (NSInteger)cached.count;
+                [strongSelf.collectionView reloadData];
+                [KLTheme showToast:@"网络较慢，已显示缓存热门" inView:strongSelf.view];
+                return;
+            }
             NSString *msg = error.localizedDescription ?: @"热门番剧加载失败";
             if ([error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorTimedOut) {
                 msg = @"请求超时，请检查网络或在“我的 → Bangumi 线路”切换镜像后重试";
@@ -212,6 +301,63 @@
             [strongSelf.collectionView reloadData];
         }
     }];
+}
+
+#pragma mark - Cache
+
+- (NSString *)calendarCachePath {
+    return [[KLStore shared].cachePath stringByAppendingPathComponent:@"home_calendar.json"];
+}
+
+- (NSString *)popularCachePath {
+    return [[KLStore shared].cachePath stringByAppendingPathComponent:@"home_popular.json"];
+}
+
+- (void)saveDaysCache {
+    if (self.days.count != 7) return;
+    NSMutableArray *serialized = [NSMutableArray array];
+    for (NSArray *day in self.days) {
+        NSMutableArray *items = [NSMutableArray array];
+        for (KLBangumiItem *item in day) [items addObject:[item toDictionary]];
+        [serialized addObject:items];
+    }
+    [KLStore writeJSON:serialized toPath:[self calendarCachePath]];
+}
+
+- (NSArray *)cachedDays {
+    id json = [KLStore readJSON:[self calendarCachePath]];
+    if (![json isKindOfClass:[NSArray class]] || [(NSArray *)json count] != 7) return nil;
+    NSMutableArray *days = [NSMutableArray array];
+    for (id day in (NSArray *)json) {
+        NSMutableArray *items = [NSMutableArray array];
+        if ([day isKindOfClass:[NSArray class]]) {
+            for (NSDictionary *dict in (NSArray *)day) {
+                if (![dict isKindOfClass:[NSDictionary class]]) continue;
+                KLBangumiItem *item = [KLBangumiItem fromDictionary:dict];
+                if (item.bid > 0) [items addObject:item];
+            }
+        }
+        [days addObject:items];
+    }
+    return days;
+}
+
+- (void)savePopularCache {
+    NSMutableArray *serialized = [NSMutableArray array];
+    for (KLBangumiItem *item in self.popular) [serialized addObject:[item toDictionary]];
+    [KLStore writeJSON:serialized toPath:[self popularCachePath]];
+}
+
+- (NSArray *)cachedPopular {
+    id json = [KLStore readJSON:[self popularCachePath]];
+    if (![json isKindOfClass:[NSArray class]]) return nil;
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSDictionary *dict in (NSArray *)json) {
+        if (![dict isKindOfClass:[NSDictionary class]]) continue;
+        KLBangumiItem *item = [KLBangumiItem fromDictionary:dict];
+        if (item.bid > 0) [items addObject:item];
+    }
+    return items;
 }
 
 - (void)reloadCurrent {

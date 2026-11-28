@@ -1,6 +1,7 @@
 #import "KLWebViewController.h"
 #import "KLTheme.h"
 #import "KLComponents.h"
+#import "KLStreamProxy.h"
 #import <WebKit/WebKit.h>
 
 @interface KLWebViewController () <WKNavigationDelegate>
@@ -26,6 +27,7 @@
         _urlString = [url copy];
         _pageTitle = [title copy];
         _headers = [headers copy];
+        _useProxy = YES;
     }
     return self;
 }
@@ -69,7 +71,11 @@
     self.webView.navigationDelegate = self;
     [self.view addSubview:self.webView];
 
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:self.urlString]];
+    NSString *target = self.urlString;
+    if (self.useProxy && target.length && ![target hasPrefix:@"file://"] && ![[KLStreamProxy shared] isProxyURL:target]) {
+        target = [[KLStreamProxy shared] proxyPageURLForRemoteURL:target referer:target];
+    }
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:target]];
     for (NSString *key in self.headers) [req setValue:self.headers[key] forHTTPHeaderField:key];
     [self.webView loadRequest:req];
 

@@ -80,7 +80,7 @@ ios/
   Core/KLDlnaController      SSDP 发现 + AVTransport 投屏
   Core/KLUpdater             update.json + IPA 安装 + 重启
   UI/...                     时间表、搜索、详情、选源、剧集、播放器、追番、历史、规则、设置
-  Resources/rules/           内置规则（AGE/7sefun/giriGiriLove/mutefun）
+  Resources/rules/           内置规则（7sefun/giriGiriLove/MXdm/WYDM；AGE/mutefun 已移除：AGE 依赖 WebAssembly，iOS 9 不支持；mutefun 搜索 403 反爬）
 ```
 
 ## 4. iOS 9 兼容性要点

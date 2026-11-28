@@ -58,6 +58,7 @@
 
 - (void)openTokenPage {
     KLWebViewController *web = [[KLWebViewController alloc] initWithURL:@"https://next.bgm.tv/demo/access-token" title:@"Bangumi Token"];
+    web.useProxy = NO;
     web.modalPresentationStyle = UIModalPresentationFullScreen;
     [self presentViewController:web animated:YES completion:nil];
 }

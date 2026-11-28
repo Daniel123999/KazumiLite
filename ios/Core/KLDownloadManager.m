@@ -2,6 +2,7 @@
 #import "KLStore.h"
 #import "KLHttp.h"
 #import "KLVideoResolver.h"
+#import "KLStreamProxy.h"
 #import "KLTheme.h"
 #import <CommonCrypto/CommonCryptor.h>
 
@@ -144,10 +145,14 @@
         entry.status = KLDownloadStatusDownloading;
         [self save];
         NSDictionary *h = headers ?: @{};
-        if ([videoURL.lowercaseString containsString:@".m3u8"]) {
-            [self downloadHLS:videoURL headers:h entry:entry];
+        // The resolver returns a loopback-proxy URL for playback. Downloads
+        // must use the real remote URL, otherwise the saved HLS playlist
+        // would point at 127.0.0.1 and break offline playback.
+        NSString *downloadURL = [[KLStreamProxy shared] remoteURLForProxyURL:videoURL] ?: videoURL;
+        if ([downloadURL.lowercaseString containsString:@".m3u8"]) {
+            [self downloadHLS:downloadURL headers:h entry:entry];
         } else {
-            [self downloadFile:videoURL headers:h entry:entry];
+            [self downloadFile:downloadURL headers:h entry:entry];
         }
     }];
 }

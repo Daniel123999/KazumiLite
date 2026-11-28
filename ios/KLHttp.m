@@ -57,7 +57,7 @@
         config.timeoutIntervalForRequest = 15;
         config.timeoutIntervalForResource = 60;
         config.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        config.HTTPMaximumConnectionsPerHost = 4;
+        config.HTTPMaximumConnectionsPerHost = 8;
         _session = [NSURLSession sessionWithConfiguration:config
                                                  delegate:[[KLTrustDelegate alloc] init]
                                             delegateQueue:nil];

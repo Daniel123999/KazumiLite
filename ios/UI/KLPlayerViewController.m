@@ -5,6 +5,7 @@
 #import "KLVideoResolver.h"
 #import "KLDanmakuAPI.h"
 #import "KLWebViewController.h"
+#import "KLStreamProxy.h"
 #import "KLDanmakuView.h"
 #import "KLDlnaController.h"
 #import <AVFoundation/AVFoundation.h>
@@ -52,6 +53,8 @@
 @property (nonatomic, assign) BOOL isSeeking;
 @property (nonatomic, assign) BOOL ended;
 @property (nonatomic, assign) BOOL usingWeb;
+@property (nonatomic, assign) BOOL autoWebFallbackTried;
+@property (nonatomic, assign) NSInteger resolveGeneration;
 @property (nonatomic, assign) NSInteger danmakuEpisode;
 @property (nonatomic, copy) NSString *resolvedURL;
 @property (nonatomic, strong) id videoOutput;
@@ -282,6 +285,8 @@
 - (void)startResolve {
     self.ended = NO;
     self.usingWeb = NO;
+    self.autoWebFallbackTried = NO;
+    self.resolveGeneration += 1;
     self.retryButton.hidden = YES;
     self.webButton.hidden = YES;
     self.statusLabel.text = @"正在解析视频源…";
@@ -317,7 +322,14 @@
 - (void)playVideoURL:(NSString *)url headers:(NSDictionary *)headers pageURL:(NSString *)pageURL {
     [self.spinner stopAnimating];
     self.statusLabel.text = @"";
+
+    // Route media through the loopback proxy so AVPlayer never has to
+    // validate the site's TLS chain on iOS 9.
+    if (url.length && ![url hasPrefix:@"file://"] && ![[KLStreamProxy shared] isProxyURL:url]) {
+        url = [[KLStreamProxy shared] proxyURLForRemoteURL:url referer:pageURL];
+    }
     self.resolvedURL = url;
+
     NSMutableDictionary *options = [NSMutableDictionary dictionary];
     if (headers.count) options[@"AVURLAssetHTTPHeaderFieldsKey"] = headers;
     NSURL *mediaURL = [NSURL URLWithString:url];
@@ -340,20 +352,52 @@
     [self scheduleHide];
 }
 
+- (NSString *)playbackErrorDescription:(NSError *)error {
+    NSString *detail = error.localizedDescription ?: @"视频加载失败";
+    NSString *remote = [[KLStreamProxy shared] remoteURLForProxyURL:self.resolvedURL] ?: self.resolvedURL;
+    NSString *host = [NSURL URLWithString:remote ?: @""].host;
+    if (host.length) {
+        return [NSString stringWithFormat:@"%@（%@，错误 %ld）", detail, host, (long)error.code];
+    }
+    return detail;
+}
+
 - (void)showError:(NSString *)message {
     [self.spinner stopAnimating];
     self.statusLabel.text = message;
     self.retryButton.hidden = NO;
     self.webButton.hidden = NO;
+
+    // If native playback fails, fall back to the web player automatically so
+    // the user is not stuck on a black screen.
+    if (!self.autoWebFallbackTried && !self.usingWeb && self.rule.useWebview) {
+        self.autoWebFallbackTried = YES;
+        NSInteger generation = self.resolveGeneration;
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || strongSelf.usingWeb) return;
+            if (strongSelf.resolveGeneration != generation) return;
+            if (!strongSelf.view.window) return;
+            [KLTheme showToast:@"视频无法直接播放，已切换到网页播放" inView:strongSelf.view];
+            [strongSelf openWebPlayer];
+        });
+    }
 }
 
 - (void)openWebPlayer {
+    if (!self.view.window) return;
     NSString *pageURL = nil;
     if (self.episodeIndex >= 0 && self.episodeIndex < (NSInteger)self.road.urls.count) pageURL = self.road.urls[self.episodeIndex];
     if (!pageURL.length) return;
     self.usingWeb = YES;
     [self.player pause];
-    KLWebViewController *web = [[KLWebViewController alloc] initWithURL:pageURL title:self.episodeTitle ?: [self.bangumi displayName]];
+
+    NSString *target = pageURL;
+    if (![[KLStreamProxy shared] isProxyURL:target]) {
+        target = [[KLStreamProxy shared] proxyPageURLForRemoteURL:pageURL referer:pageURL];
+    }
+    KLWebViewController *web = [[KLWebViewController alloc] initWithURL:target title:self.episodeTitle ?: [self.bangumi displayName]];
     web.modalPresentationStyle = UIModalPresentationFullScreen;
     [self presentViewController:web animated:YES completion:nil];
 }
@@ -452,7 +496,7 @@
 - (void)itemFailed:(NSNotification *)note {
     if (note.object != self.playerItem) return;
     NSError *error = note.userInfo[AVPlayerItemFailedToPlayToEndTimeErrorKey];
-    [self showError:error.localizedDescription ?: @"播放失败"];
+    [self showError:[self playbackErrorDescription:error]];
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
@@ -469,7 +513,7 @@
             }
             [self.player play];
         } else if (self.playerItem.status == AVPlayerItemStatusFailed) {
-            [self showError:self.playerItem.error.localizedDescription ?: @"视频加载失败"];
+            [self showError:[self playbackErrorDescription:self.playerItem.error]];
         }
     }
 }
@@ -634,7 +678,10 @@
         for (KLDlnaDevice *device in devices) {
             [ac addAction:[UIAlertAction actionWithTitle:device.name style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
                 [KLComponents showHUD:@"正在投屏…" inView:strongSelf.view];
-                [[KLDlnaController shared] castURL:strongSelf.resolvedURL toDevice:device completion:^(BOOL ok, NSString *message) {
+                // Cast the real remote URL: a 127.0.0.1 proxy URL is only
+                // reachable from this device.
+                NSString *castURL = [[KLStreamProxy shared] remoteURLForProxyURL:strongSelf.resolvedURL] ?: strongSelf.resolvedURL;
+                [[KLDlnaController shared] castURL:castURL toDevice:device completion:^(BOOL ok, NSString *message) {
                     [KLComponents hideHUDInView:strongSelf.view];
                     [KLTheme showToast:ok ? [NSString stringWithFormat:@"已投屏到 %@", device.name] : message inView:strongSelf.view];
                     if (ok) [strongSelf.player pause];

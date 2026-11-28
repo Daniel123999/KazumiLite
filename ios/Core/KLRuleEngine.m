@@ -9,6 +9,19 @@ static NSError *KLRuleError(NSString *message, NSInteger code) {
     return [NSError errorWithDomain:@"KLRuleEngine" code:code userInfo:@{NSLocalizedDescriptionKey: message ?: @"规则解析失败"}];
 }
 
+static BOOL KLURLIsDirectMedia(NSString *url) {
+    if (![url isKindOfClass:[NSString class]] || url.length == 0) return NO;
+    NSString *path = url.lowercaseString;
+    NSRange query = [path rangeOfString:@"?"];
+    if (query.location != NSNotFound) path = [path substringToIndex:query.location];
+    NSRange fragment = [path rangeOfString:@"#"];
+    if (fragment.location != NSNotFound) path = [path substringToIndex:fragment.location];
+    for (NSString *extension in @[@".m3u8", @".mp4", @".flv", @".webm"]) {
+        if ([path hasSuffix:extension]) return YES;
+    }
+    return NO;
+}
+
 @interface KLRuleEngine ()
 @end
 
@@ -49,6 +62,11 @@ static NSError *KLRuleError(NSString *message, NSInteger code) {
 }
 
 - (NSString *)buildEpisodePageURL:(KLRule *)rule source:(NSString *)source episodeURL:(NSString *)episodeURL variables:(NSDictionary *)vars {
+    // Some API rules (e.g. giriGiriLove) return a direct .mp4/.m3u8 media URL
+    // in vod_play_url. Wrapping it in a parser page breaks playback, so keep
+    // direct media URLs untouched.
+    if (KLURLIsDirectMedia(episodeURL)) return episodeURL;
+
     NSDictionary *page = rule.chapterApiConfig[@"episodePage"];
     if (![page isKindOfClass:[NSDictionary class]]) return [self fullURLForRule:rule path:episodeURL];
     NSMutableDictionary *all = [NSMutableDictionary dictionary];
